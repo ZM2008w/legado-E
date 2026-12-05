@@ -12,6 +12,8 @@ import io.legado.app.help.book.isLocal
 import io.legado.app.help.config.AppConfig
 import io.legado.app.utils.invisible
 import io.legado.app.utils.toTimeAgo
+import io.legado.app.ui.book.read.page.provider.ChapterProvider
+import io.legado.app.ui.main.bookshelf.BookshelfReadAloud
 import splitties.views.onLongClick
 
 class BooksAdapterList(
@@ -103,5 +105,17 @@ class BooksAdapterList(
                 }
             }
         }
+
+        // 书架条目右侧朗读按钮：后台直接朗读，不跳进阅读页
+        binding.ivReadAloud.setOnClickListener {
+            getItem(holder.layoutPosition)?.let { book ->
+                BookshelfReadAloud.start(context, book)
+            }
+        }
+        // 阅读页还没渲染过时排版宽高为 0，此时朗读会按 0 尺寸排版，
+        // 进书后正文空白。未就绪就让按钮禁用并透明。
+        val readAloudReady = ChapterProvider.viewWidth > 0 && ChapterProvider.viewHeight > 0
+        binding.ivReadAloud.isEnabled = readAloudReady
+        binding.ivReadAloud.alpha = if (readAloudReady) 1f else 0f
     }
 }

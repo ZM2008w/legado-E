@@ -18,21 +18,19 @@
         android:gravity="center"
         android:orientation="horizontal">
 
-        <TextView
+        <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/tv_pre"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="10dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginLeft="8dp"
+            android:layout_marginRight="8dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:clickable="true"
+            android:contentDescription="@string/previous_chapter"
             android:focusable="true"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
-            android:text="@string/previous_chapter"
-            android:textColor="@color/primaryText"
-            android:textSize="14sp"
-            tools:ignore="TouchTargetSizeCheck" />
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_fast_rewind"
+            app:tint="@color/primaryText" />
 
         <View
             android:layout_width="0dp"
@@ -65,20 +63,7 @@
             app:tint="@color/primaryText"
             tools:ignore="UnusedAttribute" />
 
-        <ImageView
-            android:id="@+id/iv_stop"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_marginLeft="8dp"
-            android:layout_marginRight="8dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/stop"
-            android:src="@drawable/ic_stop_black_24dp"
-            android:tooltipText="@string/stop"
-            app:tint="@color/primaryText"
-            tools:ignore="UnusedAttribute" />
-
-        <ImageView
+                <ImageView
             android:id="@+id/iv_play_next"
             android:layout_width="30dp"
             android:layout_height="30dp"
@@ -96,21 +81,19 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
-        <TextView
+        <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/tv_next"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="10dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginLeft="8dp"
+            android:layout_marginRight="8dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:clickable="true"
+            android:contentDescription="@string/next_chapter"
             android:focusable="true"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
-            android:text="@string/next_chapter"
-            android:textColor="@color/primaryText"
-            android:textSize="14sp"
-            tools:ignore="TouchTargetSizeCheck" />
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_fast_forward"
+            app:tint="@color/primaryText" />
 
     </LinearLayout>
 

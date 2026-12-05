@@ -50,7 +50,7 @@ data class TextPage(
     val lines: List<TextLine> get() = textLines
     val lineSize: Int get() = textLines.size
     val charSize: Int get() = text.length.coerceAtLeast(1)
-    val chapterPosition: Int get() = textLines.first().chapterPosition
+    val chapterPosition: Int get() = textLines.firstOrNull()?.chapterPosition ?: 0
     val searchResult = hashSetOf<TextBaseColumn>()
     var isMsgPage: Boolean = false
     var canvasRecorder = CanvasRecorderFactory.create(true)
@@ -292,7 +292,7 @@ data class TextPage(
      * @return
      */
     fun containPos(chapterPos: Int): Boolean {
-        val line = lines.first()
+        val line = lines.firstOrNull() ?: return false
         val startPos = line.chapterPosition
         val endPos = startPos + charSize
         return chapterPos in startPos..<endPos
@@ -365,10 +365,24 @@ data class TextPage(
     }
 
     fun upRenderHeight() {
-        renderHeight = ceil(lines.last().lineBottom).toInt()
-        if (leftLineSize > 0 && leftLineSize != lines.size) {
-            val leftHeight = ceil(lines[leftLineSize - 1].lineBottom).toInt()
-            renderHeight = max(renderHeight, leftHeight)
+        // 书架直接朗读时正文分页可能还没生成，lines 为空。
+        // 原写法 lines.last() 会抛 NoSuchElementException("List is empty")，
+        // 这里改成安全取值 + 兜底，避免书架点播放直接崩溃。
+        try {
+            val lastLine = lines.lastOrNull() ?: run {
+                renderHeight = 0
+                return
+            }
+            renderHeight = ceil(lastLine.lineBottom).toInt()
+            val leftIndex = leftLineSize - 1
+            if (leftLineSize > 0 && leftIndex >= 0 && leftIndex < lines.size) {
+                val leftHeight = ceil(lines[leftIndex].lineBottom).toInt()
+                renderHeight = max(renderHeight, leftHeight)
+            }
+        } catch (e: IndexOutOfBoundsException) {
+            renderHeight = 0
+        } catch (e: NoSuchElementException) {
+            renderHeight = 0
         }
     }
 }

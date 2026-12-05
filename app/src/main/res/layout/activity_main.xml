@@ -13,6 +13,68 @@
         android:layout_weight="1"
         tools:ignore="SpeakableTextPresentCheck" />
 
+    <LinearLayout
+        android:id="@+id/ll_read_aloud_bar"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@color/background"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <!-- 上一章 -->
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_ra_prev_chapter"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="12dp"
+            android:src="@drawable/ic_fast_rewind"
+            app:tint="@color/primaryText" />
+
+        <!-- 上一段 -->
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_ra_prev"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="12dp"
+            android:src="@drawable/ic_skip_previous"
+            app:tint="@color/primaryText" />
+
+        <!-- 播放 / 暂停 -->
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_ra_play_pause"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="10dp"
+            android:src="@drawable/ic_play_24dp"
+            app:tint="@color/primaryText" />
+
+        <!-- 下一段 -->
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_ra_next"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="12dp"
+            android:src="@drawable/ic_skip_next"
+            app:tint="@color/primaryText" />
+
+        <!-- 下一章 -->
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/iv_ra_next_chapter"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="12dp"
+            android:src="@drawable/ic_fast_forward"
+            app:tint="@color/primaryText" />
+    </LinearLayout>
+
     <io.legado.app.lib.theme.view.ThemeBottomNavigationVIew
         android:id="@+id/bottom_navigation_view"
         android:layout_width="match_parent"

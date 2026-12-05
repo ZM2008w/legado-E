@@ -5,6 +5,7 @@ package io.legado.app.ui.main
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.MenuItem
+import android.view.View
 import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.activity.viewModels
@@ -22,6 +23,7 @@ import io.legado.app.base.VMBaseActivity
 import io.legado.app.constant.AppConst.appInfo
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
+import io.legado.app.constant.Status
 import io.legado.app.databinding.ActivityMainBinding
 import io.legado.app.databinding.DialogEditTextBinding
 import io.legado.app.help.AppWebDav
@@ -33,6 +35,7 @@ import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.storage.Backup
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
+import io.legado.app.model.ReadAloud
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.about.CrashLogsDialog
 import io.legado.app.ui.association.ImportBookSourceDialog
@@ -103,6 +106,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         upBottomMenu()
         initView()
+        initReadAloudBar()
         upHomePage()
         onBackPressedDispatcher.addCallback(this) {
             if (pagePosition != 0) {
@@ -363,6 +367,9 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     override fun observeLiveBus() {
+        observeEvent<Int>(EventBus.ALOUD_STATE) {
+            upReadAloudBar(it)
+        }
         viewModel.onUpBooksLiveData.observe(this) {
             if (onUpBooksBadgeView == null) {
                 onUpBooksBadgeView = binding.bottomNavigationView.addBadgeView(0)
@@ -410,6 +417,46 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         realPositions[index] = idMy
         bottomMenuCount = index + 1
         adapter.notifyDataSetChanged()
+    }
+
+    private fun initReadAloudBar() {
+        binding.run {
+            llReadAloudBar.visibility = View.GONE
+            ivRaPrev.setOnClickListener { ReadAloud.prevParagraph(this@MainActivity) }
+            ivRaNext.setOnClickListener { ReadAloud.nextParagraph(this@MainActivity) }
+            ivRaPrevChapter.setOnClickListener { ReadAloud.prevChapter(this@MainActivity) }
+            ivRaNextChapter.setOnClickListener { ReadAloud.nextChapter(this@MainActivity) }
+            ivRaPlayPause.setOnClickListener {
+                if (BaseReadAloudService.isRun) {
+                    if (BaseReadAloudService.isPlay()) {
+                        ReadAloud.pause(this@MainActivity)
+                    } else {
+                        ReadAloud.resume(this@MainActivity)
+                    }
+                }
+            }
+            if (BaseReadAloudService.isRun) {
+                upReadAloudBar(if (BaseReadAloudService.isPlay()) Status.PLAY else Status.PAUSE)
+            }
+        }
+    }
+
+    private fun upReadAloudBar(status: Int) {
+        binding.run {
+            when (status) {
+                Status.PLAY -> {
+                    llReadAloudBar.visibility = View.VISIBLE
+                    ivRaPlayPause.setImageResource(R.drawable.ic_pause_24dp)
+                }
+
+                Status.PAUSE -> {
+                    llReadAloudBar.visibility = View.VISIBLE
+                    ivRaPlayPause.setImageResource(R.drawable.ic_play_24dp)
+                }
+
+                Status.STOP -> llReadAloudBar.visibility = View.GONE
+            }
+        }
     }
 
     private fun upHomePage() {

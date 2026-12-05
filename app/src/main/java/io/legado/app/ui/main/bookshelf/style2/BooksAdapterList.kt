@@ -2,10 +2,13 @@ package io.legado.app.ui.main.bookshelf.style2
 
 import android.content.Context
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
+import io.legado.app.ui.book.read.page.provider.ChapterProvider
+import io.legado.app.ui.main.bookshelf.BookshelfReadAloud
 import io.legado.app.databinding.ItemBookshelfList2Binding
 import io.legado.app.databinding.ItemBookshelfListBinding
 import io.legado.app.databinding.ItemBookshelfListGroupBinding
@@ -101,6 +104,33 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
             binding.root.onLongClick {
                 callBack.onItemLongClick(item)
             }
+            // 朗读按钮：吃掉触摸事件，避免冒泡到条目导致跳进阅读页
+            binding.ivReadAloud.setOnTouchListener { view, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        view.isPressed = true
+                        true
+                    }
+
+                    MotionEvent.ACTION_UP -> {
+                        view.isPressed = false
+                        view.performClick()
+                        (item as? Book)?.let { BookshelfReadAloud.start(context, it) }
+                        true
+                    }
+
+                    MotionEvent.ACTION_CANCEL -> {
+                        view.isPressed = false
+                        true
+                    }
+
+                    else -> true
+                }
+            }
+            // 排版尺寸未就绪时禁用并透明，避免点进去按 0 尺寸排版
+            val readAloudReady = ChapterProvider.viewWidth > 0 && ChapterProvider.viewHeight > 0
+            binding.ivReadAloud.isEnabled = readAloudReady
+            binding.ivReadAloud.alpha = if (readAloudReady) 1f else 0f
         }
 
         private fun upRefresh(binding: ItemBookshelfListBinding, item: Book) {
