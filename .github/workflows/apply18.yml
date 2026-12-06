@@ -1,4 +1,4 @@
-name: apply18
+name: apply22
 on: workflow_dispatch
 permissions:
   contents: write
@@ -8,16 +8,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: |
-          curl -L --fail -o /tmp/p.zip "https://aka.doubaocdn.com/s/IZ81jkfFo2"
+          curl -L --fail -o /tmp/p.zip "https://aka.doubaocdn.com/s/yGZ6o0RAYc"
           unzip -o -q /tmp/p.zip -d /tmp/pc
           cp -r /tmp/pc/app/. ./app/
-          git rm -r -q app/src/main/assets/web
           git config user.name bot
           git config user.email bot@users.noreply.github.com
           git add -A
-          git commit -m "apply: 9.9.9 正式化 + 精简构建 + 去弹窗 + 删 assets/web"
+          git commit -m "feat: 简繁字典移入 assets 并改由本地实现 + 包名 io.legado.app.release"
           git push
-          echo "=== 本次改动 ==="
           git show --stat --oneline HEAD
-          echo "=== 剩余 assets ==="
-          du -sh app/src/main/assets/* | sort -hr
+          du -sh app/src/main/assets/tc
