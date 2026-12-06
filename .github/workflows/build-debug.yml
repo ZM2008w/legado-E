@@ -14,8 +14,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: chmod +x gradlew
       - run: ./gradlew assembleAppDebug --no-daemon --stacktrace
-      - name: 列出产物
-        run: find app/build/outputs -name "*.apk" -exec ls -lh {} \;
+      - name: 检查包
+        run: |
+          APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
+          echo "APK: $APK"
+          ls -lh "$APK"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          "$BT/aapt2" dump badging "$APK" | grep -Ei "package:|application-label:|debuggable" || echo "debuggable: 无"
+          unzip -l "$APK" | sort -k1 -n -r | head -12
       - uses: actions/upload-artifact@v4
         with:
           name: legado-debug-apk
