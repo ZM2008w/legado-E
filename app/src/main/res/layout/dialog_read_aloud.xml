@@ -343,7 +343,7 @@
                 android:layout_marginTop="3dp"
                 android:ellipsize="middle"
                 android:singleLine="true"
-                android:text="@string/main_menu"
+                android:text="@string/read_aloud_menu"
                 android:textColor="@color/primaryText"
                 android:textSize="12sp" />
         </LinearLayout>

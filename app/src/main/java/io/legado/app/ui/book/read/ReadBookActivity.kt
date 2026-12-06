@@ -288,8 +288,8 @@ class ReadBookActivity : BaseReadBookActivity(),
                 return@addCallback
             }
             if (BaseReadAloudService.isPlay()) {
-                ReadAloud.pause(this@ReadBookActivity)
-                toastOnUi(R.string.read_aloud_pause)
+                // 返回时不暂停朗读，直接退到后台继续播放（与面板上“后台”按钮一致）
+                finish()
                 return@addCallback
             }
             if (isAutoPage) {
