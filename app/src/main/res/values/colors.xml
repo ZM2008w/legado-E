@@ -118,4 +118,6 @@
 
     <color name="book_ant_10">#141414</color>
     <color name="read_aloud_bar_bg">#1A000000</color>
+    <color name="read_aloud_bar_top">#24000000</color>
+    <color name="read_aloud_bar_bottom">#14000000</color>
 </resources>

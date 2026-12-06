@@ -43,4 +43,6 @@
     <!--statusBarBackground-->
     <color name="navigation_bar_bag">#222222</color>
     <color name="read_aloud_bar_bg">#33FFFFFF</color>
+    <color name="read_aloud_bar_top">#2EFFFFFF</color>
+    <color name="read_aloud_bar_bottom">#1FFFFFFF</color>
 </resources>
