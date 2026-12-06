@@ -54,6 +54,10 @@ android {
         versionName version
         // 只保留中文资源
         resourceConfigurations += ['zh']
+        // 只打 arm64-v8a，适配本机
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         project.ext.set("archivesBaseName", name + "_" + version)
 
@@ -98,7 +102,7 @@ android {
             }
             manifestPlaceholders.put("app_name", "@string/app_name")
 
-            applicationIdSuffix '.debug'
+            applicationIdSuffix '.release'
             // 正式版行为
             debuggable false
             // 代码压缩与资源裁剪
@@ -145,6 +149,15 @@ android {
     }
     packaging {
         resources.excludes.add('META-INF/*')
+        resources.excludes.add('DebugProbesKt.bin')
+        // 只保留 core 运行必需资源，剔除第三方数据表/元数据
+        resources.excludes.add('dtd/**')
+        resources.excludes.add('tables/**')
+        resources.excludes.add('tc/**')
+        resources.excludes.add('org/**')
+        resources.excludes.add('kotlin/**')
+        resources.excludes.add('google/**')
+        resources.excludes.add('firebase/**')
         jniLibs.excludes.add('lib/*/librtmp-jni.so')
     }
 
@@ -296,10 +309,6 @@ dependencies {
     //noinspection GradleDependency,GradlePackageUpdate
     implementation(libs.hutool.crypto)
 
-    //firebase, 崩溃统计和性能统计
-    implementation platform(libs.firebase.bom)
-    implementation libs.firebase.analytics
-    implementation libs.firebase.perf
 
     implementation libs.glide.recyclerview
 

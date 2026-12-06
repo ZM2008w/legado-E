@@ -61,6 +61,9 @@ class CheckSourceService : BaseService() {
     private var checkJob: Job? = null
     private var originSize = 0
     private var finishCount = 0
+    // 本次校验失败的书源地址
+    private val checkFailed = java.util.Collections.synchronizedSet(HashSet<String>())
+    private var failCount = 0
 
     private val notificationBuilder by lazy {
         NotificationCompat.Builder(this, AppConst.channelIdReadAloud)
@@ -114,12 +117,15 @@ class CheckSourceService : BaseService() {
             }.onStart {
                 originSize = ids.size
                 finishCount = 0
+                checkFailed.clear()
+                failCount = 0
                 notificationMsg = getString(R.string.progress_show, "", 0, originSize)
                 upNotification()
             }.onEachParallel(threadCount) {
                 checkSource(it)
             }.onEach {
                 finishCount++
+                if (it.bookSourceUrl in checkFailed) failCount++
                 notificationMsg = getString(
                     R.string.progress_show,
                     it.bookSourceName,
@@ -129,6 +135,16 @@ class CheckSourceService : BaseService() {
                 upNotification()
                 appDb.bookSourceDao.update(it)
             }.onCompletion {
+                // 校验失败的自动删除；若全部失败多半是网络异常，本次不删
+                if (failCount > 0) {
+                    if (failCount >= originSize && originSize > 3) {
+                        toastOnUi("全部书源校验失败，疑似网络异常，本次未删除")
+                    } else {
+                        val failedUrls = checkFailed.toList()
+                        failedUrls.forEach { appDb.bookSourceDao.delete(it) }
+                        toastOnUi("已删除 ${failedUrls.size} 个校验失败的书源")
+                    }
+                }
                 stopSelf()
             }.collect()
         }
@@ -143,6 +159,7 @@ class CheckSourceService : BaseService() {
             Debug.updateFinalMessage(source.bookSourceUrl, "校验成功")
         }.onFailure {
             currentCoroutineContext().ensureActive()
+            checkFailed.add(source.bookSourceUrl)
             when (it) {
                 is TimeoutCancellationException -> source.addGroup("校验超时")
                 is ScriptException, is WrappedException -> source.addGroup("js失效")
@@ -253,13 +270,17 @@ class CheckSourceService : BaseService() {
                 return
             }
             //校验正文
-            WebBook.getContentAwait(
+            val content = WebBook.getContentAwait(
                 bookSource = source,
                 book = book,
                 bookChapter = toc.first(),
                 nextChapterUrl = nextChapterUrl,
                 needSave = false
             )
+            //广告/视频检测：命中直接判失败，随后统一删除
+            adOrVideoReason(content, source)?.let {
+                throw NoStackTraceException(it)
+            }
         }.onFailure {
             val bookType = if (isSearchBook) "搜索" else "发现"
             when (it) {
@@ -272,6 +293,26 @@ class CheckSourceService : BaseService() {
             source.removeGroup("${bookType}目录失效")
             source.removeGroup("${bookType}正文失效")
         }
+    }
+
+    /**
+     * 正文广告/视频特征检测，命中返回原因（判失败后会被自动删除）
+     */
+    private fun adOrVideoReason(content: String, source: BookSource): String? {
+        if (source.bookSourceType == BookSourceType.video) return "视频书源"
+        if (content.isBlank()) return null
+        val lower = content.lowercase()
+        val codeSigns = listOf("<video", ".m3u8", ".mp4", "<iframe", "window.open(", "location.href")
+        codeSigns.firstOrNull { lower.contains(it) }?.let {
+            return "正文含跳转/视频代码($it)"
+        }
+        val adWords = listOf("广告", "推广", "下载app", "公众号", "加qq", "扫码", "点击下载")
+        adWords.firstOrNull { lower.contains(it) }?.let {
+            return "正文含广告词($it)"
+        }
+        val links = Regex("https?://").findAll(lower).count()
+        if (links >= 4) return "正文含${links}个外链"
+        return null
     }
 
     private fun upNotification() {

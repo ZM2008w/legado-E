@@ -1,34 +1,102 @@
 package io.legado.app.utils
 
-import com.github.liuyueyi.quick.transfer.ChineseUtils
 import com.github.liuyueyi.quick.transfer.constants.TransType
+import splitties.init.appCtx
 
+/**
+ * 简繁转换。
+ * 字典文件放在 assets/tc 下，APK 根目录不再出现 tc 文件夹；
+ * 转换逻辑由本类自己实现（最长匹配），不依赖库内的 classpath 资源。
+ */
 object ChineseUtils {
 
+    private class Dict(val map: HashMap<String, String>, val maxLen: Int)
+
+    private val s2tDict: Dict by lazy { load("s2t.txt") }
+    private val t2sDict: Dict by lazy { load("t2s.txt") }
+    private val s2twDict: Dict by lazy { load("t2tw.txt") }
+
     private var fixed = false
+    private var excludeT2s: Set<String> = emptySet()
+
+    private fun load(fileName: String): Dict {
+        val map = HashMap<String, String>(1 shl 16)
+        var maxLen = 1
+        appCtx.assets.open("tc/$fileName").bufferedReader().useLines { lines ->
+            for (line in lines) {
+                if (line.isBlank()) continue
+                val idx = line.indexOf('=')
+                if (idx <= 0 || idx == line.length - 1) continue
+                val key = line.substring(0, idx)
+                map[key] = line.substring(idx + 1)
+                if (key.length > maxLen) maxLen = key.length
+            }
+        }
+        return Dict(map, maxLen)
+    }
+
+    private fun convert(text: String, dict: Dict, exclude: Set<String> = emptySet()): String {
+        if (text.isEmpty()) return text
+        val sb = StringBuilder(text.length + 16)
+        var i = 0
+        while (i < text.length) {
+            var len = minOf(dict.maxLen, text.length - i)
+            var done = false
+            while (len > 1) {
+                val key = text.substring(i, i + len)
+                val value = dict.map[key]
+                if (value != null) {
+                    sb.append(if (key in exclude) key else value)
+                    i += len
+                    done = true
+                    break
+                }
+                len--
+            }
+            if (!done) {
+                val key = text[i].toString()
+                val value = dict.map[key]
+                sb.append(if (value == null || key in exclude) key else value)
+                i++
+            }
+        }
+        return sb.toString()
+    }
 
     fun s2t(content: String): String {
-        return ChineseUtils.s2t(content)
+        return convert(convert(content, s2tDict), s2twDict)
     }
 
     fun t2s(content: String): String {
         if (!fixed) {
             fixT2sDict()
         }
-        return ChineseUtils.t2s(content)
+        return convert(content, t2sDict, excludeT2s)
     }
 
     fun preLoad(async: Boolean, vararg transType: TransType) {
-        ChineseUtils.preLoad(async, *transType)
+        transType.forEach {
+            when (it) {
+                TransType.SIMPLE_TO_TRADITIONAL,
+                TransType.SIMPLE_TO_TAIWAN,
+                TransType.SIMPLE_TO_HONGKONG -> {
+                    s2tDict
+                    s2twDict
+                }
+                else -> {
+                    t2sDict
+                }
+            }
+        }
     }
 
     fun unLoad(vararg transType: TransType) {
-        ChineseUtils.unLoad(*transType)
+        // 字典常驻内存，无需卸载
     }
 
     fun fixT2sDict() {
         fixed = true
-        val excludeList = listOf(
+        excludeT2s = setOf(
             "槃",
             "划槳", "列根", "雪梨", "雪糕", "多士", "起司", "芝士", "沙芬", "母音",
             "华乐", "民乐", "晶元", "晶片", "映像", "明覆", "明瞭", "新力", "新喻",
@@ -45,7 +113,6 @@ object ChineseUtils {
             "魔獸紀元", "高空彈跳", "铁达尼号", "太空战士", "埃及妖后", "吉里巴斯", "附加元件",
             "魔鬼終結者", "純文字檔案", "奇幻魔法Melody", "列支敦斯登"
         )
-        ChineseUtils.loadExcludeDict(TransType.TRADITIONAL_TO_SIMPLE, excludeList)
     }
 
 }
