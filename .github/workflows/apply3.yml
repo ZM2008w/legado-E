@@ -1,4 +1,4 @@
-name: apply8
+name: apply10
 on: workflow_dispatch
 permissions:
   contents: write
@@ -8,14 +8,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: |
-          curl -L --fail -o /tmp/p.zip "https://aka.doubaocdn.com/s/pICDKDmaNf"
+          curl -L --fail -o /tmp/p.zip "https://aka.doubaocdn.com/s/gUS9ahiaUj"
           file /tmp/p.zip
           unzip -o -q /tmp/p.zip -d /tmp/pc
           cp -r /tmp/pc/app/. ./app/
-          echo "=== 改动清单 ==="
           git status --short
           git config user.name bot
           git config user.email bot@users.noreply.github.com
           git add -A
-          git commit -m "apply changes: 合并补丁（药丸背景/返回不暂停/改名/菜单/图标/去帮助）" || true
+          git commit -m "apply changes: 药丸渐变背景终版/面板加高/去Web服务/名称阅读" || true
           git push
