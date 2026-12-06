@@ -51,13 +51,8 @@ object ShortCuts {
     }
 
     fun buildShortCuts(context: Context) {
-        ShortcutManagerCompat.setDynamicShortcuts(
-            context, listOf(
-                buildReadBookShortCutInfo(context),
-                buildReadAloudShortCutInfo(context),
-                buildBookShelfShortCutInfo(context)
-            )
-        )
+        // 移除桌面长按菜单里的「最后阅读 / 朗读 / 书架」快捷方式
+        ShortcutManagerCompat.removeAllDynamicShortcuts(context)
     }
 
 }

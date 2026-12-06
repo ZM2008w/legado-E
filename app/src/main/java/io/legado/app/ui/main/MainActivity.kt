@@ -261,14 +261,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         if (LocalConfig.isFirstOpenApp) {
             // 去掉首次启动的帮助弹窗
             block.resume(null)
-        } else if (!BuildConfig.DEBUG) {
-            val log = String(assets.open("updateLog.md").readBytes())
-            val dialog = TextDialog(getString(R.string.update_log), log, TextDialog.Mode.MD)
-            dialog.setOnDismissListener {
-                block.resume(null)
-            }
-            showDialogFragment(dialog)
         } else {
+            // 不弹更新日志
             block.resume(null)
         }
     }
@@ -301,7 +295,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     private fun notifyAppCrash() {
-        if (!LocalConfig.appCrash || BuildConfig.DEBUG) {
+        // 不弹崩溃提示
+        if (true) {
             return
         }
         LocalConfig.appCrash = false
@@ -346,9 +341,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         super.onDestroy()
         Coroutine.async {
             BookHelp.clearInvalidCache()
-        }
-        if (!BuildConfig.DEBUG) {
-            Backup.autoBack(this)
         }
     }
 
