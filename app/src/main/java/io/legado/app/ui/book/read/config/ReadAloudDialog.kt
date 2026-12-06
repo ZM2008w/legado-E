@@ -11,6 +11,8 @@ import android.widget.SeekBar
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.constant.EventBus
+import io.legado.app.data.appDb
+import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.databinding.DialogReadAloudBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.selector
@@ -25,7 +27,8 @@ import io.legado.app.utils.*
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 
-class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
+class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud),
+    SpeakEngineDialog.CallBack {
     private val callBack: CallBack? get() = activity as? CallBack
     private val binding by viewBinding(DialogReadAloudBinding::bind)
 
@@ -80,6 +83,9 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
             ivSetting.setColorFilter(textColor)
             tvSetting.setTextColor(textColor)
             cbTtsFollowSys.setTextColor(textColor)
+            ivTtsEngine.setColorFilter(textColor)
+            ivTtsEngineArrow.setColorFilter(textColor)
+            tvTtsEngine.setTextColor(textColor)
         }
         initData()
         initEvent()
@@ -91,6 +97,7 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
         cbTtsFollowSys.isChecked = requireContext().getPrefBoolean("ttsFollowSys", true)
         upTtsSpeechRateEnabled(!cbTtsFollowSys.isChecked)
         upSeekTimer()
+        upSpeakEngineText()
     }
 
     private fun initEvent() = binding.run {
@@ -103,6 +110,9 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
         }
         tvPre.setOnClickListener { ReadBook.moveToPrevChapter(upContent = true, toLast = false) }
         tvNext.setOnClickListener { ReadBook.moveToNextChapter(true) }
+        llTtsEngine.setOnClickListener {
+            SpeakEngineDialog().show(childFragmentManager, "speakEngineDialog")
+        }
         ivPlayPause.setOnClickListener { callBack?.onClickReadAloud() }
         ivPlayPrev.setOnClickListener { ReadAloud.prevParagraph(requireContext()) }
         ivPlayNext.setOnClickListener { ReadAloud.nextParagraph(requireContext()) }
@@ -217,6 +227,23 @@ class ReadAloudDialog : BaseDialogFragment(R.layout.dialog_read_aloud) {
     override fun observeLiveBus() {
         observeEvent<Int>(EventBus.ALOUD_STATE) { upPlayState() }
         observeEvent<Int>(EventBus.READ_ALOUD_DS) { binding.seekTimer.progress = it }
+    }
+
+    private fun upSpeakEngineText() {
+        binding.tvTtsEngine.text = speakEngineSummary()
+    }
+
+    private fun speakEngineSummary(): String {
+        val ttsEngine = ReadAloud.ttsEngine ?: return getString(R.string.system_tts)
+        if (StringUtils.isNumeric(ttsEngine)) {
+            return appDb.httpTTSDao.getName(ttsEngine.toLong()) ?: getString(R.string.system_tts)
+        }
+        return GSON.fromJsonObject<SelectItem<String>>(ttsEngine).getOrNull()?.title
+            ?: getString(R.string.system_tts)
+    }
+
+    override fun upSpeakEngineSummary() {
+        upSpeakEngineText()
     }
 
     interface CallBack {

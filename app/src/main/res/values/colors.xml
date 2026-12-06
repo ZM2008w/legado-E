@@ -117,4 +117,5 @@
     <color name="ate_navigation_drawer_selected_dark">#202020</color>
 
     <color name="book_ant_10">#141414</color>
+    <color name="read_aloud_bar_bg">#1A000000</color>
 </resources>
