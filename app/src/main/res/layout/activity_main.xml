@@ -16,7 +16,7 @@
     <LinearLayout
         android:id="@+id/ll_read_aloud_bar"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="60dp"
         android:layout_marginStart="6dp"
         android:layout_marginEnd="6dp"
         android:layout_marginTop="4dp"
@@ -29,18 +29,20 @@
         <!-- 上一章 -->
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/iv_ra_prev_chapter"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="6dp"
-            android:layout_marginEnd="6dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="8dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="12dp"
+            android:padding="10dp"
             android:src="@drawable/ic_fast_rewind"
             app:tint="@color/primaryText" />
 
         <!-- 上一段 -->
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/iv_ra_prev"
+            android:layout_marginEnd="8dp"
+            android:layout_marginStart="4dp"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
@@ -51,16 +53,20 @@
         <!-- 播放 / 暂停 -->
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/iv_ra_play_pause"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_marginEnd="10dp"
+            android:layout_marginStart="10dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="10dp"
+            android:padding="8dp"
             android:src="@drawable/ic_play_24dp"
             app:tint="@color/primaryText" />
 
         <!-- 下一段 -->
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/iv_ra_next"
+            android:layout_marginEnd="4dp"
+            android:layout_marginStart="8dp"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
@@ -71,10 +77,12 @@
         <!-- 下一章 -->
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/iv_ra_next_chapter"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_marginEnd="2dp"
+            android:layout_marginStart="8dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="12dp"
+            android:padding="10dp"
             android:src="@drawable/ic_fast_forward"
             app:tint="@color/primaryText" />
     </LinearLayout>
