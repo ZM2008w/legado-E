@@ -8,8 +8,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
-import io.legado.app.help.config.AppConfig
-import io.legado.app.utils.ChineseUtils
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -46,11 +44,6 @@ class SearchContentViewModel(application: Application) : BaseViewModel(applicati
         val book = book ?: return searchResultsWithinChapter
         val chapterContent = BookHelp.getContent(book, chapter) ?: return searchResultsWithinChapter
         currentCoroutineContext().ensureActive()
-        chapter.title = when (AppConfig.chineseConverterType) {
-            1 -> ChineseUtils.t2s(chapter.title)
-            2 -> ChineseUtils.s2t(chapter.title)
-            else -> chapter.title
-        }
         currentCoroutineContext().ensureActive()
         val mContent = contentProcessor!!.getContent(
             book, chapter, chapterContent, useReplace = replaceEnabled

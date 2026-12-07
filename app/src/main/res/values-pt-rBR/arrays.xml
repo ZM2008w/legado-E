@@ -74,11 +74,6 @@
         <item>ícone7</item>
 	</string-array>
 
-	<string-array name="chinese_mode">
-		<item>Desativado</item>
-		<item>Tradicional a Simplificado</item>
-		<item>Simplificado a Tradicional</item>
-	</string-array>
 
 	<string-array name="system_typefaces">
 		<item>Fonte padrão</item>

@@ -651,7 +651,6 @@
     <string name="add_to_text_context_menu_t">Visualização da operação de texto na Pesquisa</string>
     <string name="record_log">Record log</string>
     <string name="log">Log</string>
-    <string name="chinese_converter">Conversão simplificada</string>
     <string name="change_icon_error">O ícone é um ícone vetorial, que não era suportado antes de Android 8.0</string>
     <string name="aloud_config">Configurações da voz</string>
     <string name="main_activity">Página inicial</string>

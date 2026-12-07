@@ -303,7 +303,6 @@ dependencies {
     implementation(libs.markwon.html)
 
     //转换繁体
-    implementation(libs.quick.chinese.transfer.core)
 
     //加解密类库,有些书源使用
     //noinspection GradleDependency,GradlePackageUpdate

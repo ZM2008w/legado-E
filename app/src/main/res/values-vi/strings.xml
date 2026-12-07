@@ -647,7 +647,6 @@
     <string name="add_to_text_context_menu_t">Thao tác văn bản hiển thị Tìm kiếm</string>
     <string name="record_log">Ghi nhật ký</string>
     <string name="log">Nhật ký</string>
-    <string name="chinese_converter">Chuyển đổi Giản thể</string>
     <string name="change_icon_error">Biểu tượng là biểu tượng vector, không được hỗ trợ trước Android 8.0</string>
     <string name="aloud_config">Cài đặt đọc</string>
     <string name="main_activity">Trang bắt đầu</string>

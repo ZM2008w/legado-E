@@ -42,11 +42,6 @@
         <item>Luôn sáng</item>
     </string-array>
 
-    <string-array name="chinese_mode">
-        <item>Tắt</item>
-        <item>Phồn thể sang Giản thể</item>
-        <item>Giản thể sang Phồn thể</item>
-    </string-array>
 	<string-array name="double_page_title">
 		<item>Toàn cục một trang</item>
 		<item>Toàn cục hai trang</item>

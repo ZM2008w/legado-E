@@ -3,7 +3,6 @@ package io.legado.app.help
 import androidx.annotation.Keep
 import io.legado.app.constant.AppLog
 import io.legado.app.model.analyzeRule.RuleData
-import io.legado.app.utils.ChineseUtils
 
 @Keep
 @Suppress("unused")
@@ -30,11 +29,11 @@ class RegexJsExtensions(private val name: String): JsEncodeUtils {
     }
 
     fun t2s(text: String): String {
-        return ChineseUtils.t2s(text)
+        return text
     }
 
     fun s2t(text: String): String {
-        return ChineseUtils.s2t(text)
+        return text
     }
 
     fun get(key: String): String {

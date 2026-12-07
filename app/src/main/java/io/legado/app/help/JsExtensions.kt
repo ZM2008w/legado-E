@@ -28,7 +28,6 @@ import io.legado.app.model.analyzeRule.QueryTTF
 import io.legado.app.ui.association.OnLineImportActivity
 import io.legado.app.ui.association.OpenUrlConfirmActivity
 import io.legado.app.utils.ArchiveUtils
-import io.legado.app.utils.ChineseUtils
 import io.legado.app.utils.EncoderUtils
 import io.legado.app.utils.EncodingDetect
 import io.legado.app.utils.FileUtils
@@ -678,12 +677,12 @@ interface JsExtensions : JsEncodeUtils {
 
     @JavascriptInterface
     fun t2s(text: String): String {
-        return ChineseUtils.t2s(text)
+        return text
     }
 
     @JavascriptInterface
     fun s2t(text: String): String {
-        return ChineseUtils.s2t(text)
+        return text
     }
 
     @JavascriptInterface

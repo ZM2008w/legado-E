@@ -318,7 +318,6 @@ class ExportBookService : BaseService() {
                 content ?: if (chapter.isVolume) "" else "null",
                 includeTitle = !AppConfig.exportNoChapterName,
                 useReplace = useReplace,
-                chineseConvert = false,
                 reSegment = false
             ).toString()
         if (AppConfig.exportPictureFile) {
@@ -551,7 +550,6 @@ class ExportBookService : BaseService() {
                     contentFix,
                     includeTitle = false,
                     useReplace = useReplace,
-                    chineseConvert = false,
                     reSegment = false
                 ).toString()
             val title = chapter.run {
@@ -747,8 +745,7 @@ class ExportBookService : BaseService() {
                             contentFix,
                             includeTitle = false,
                             useReplace = useReplace,
-                            chineseConvert = false,
-                            reSegment = false
+                                    reSegment = false
                         ).toString()
                     val title = chapter.run {
                         // 不导出vip标识

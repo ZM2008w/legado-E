@@ -11,7 +11,6 @@ import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.exception.RegexTimeoutException
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
-import io.legado.app.utils.ChineseUtils
 import io.legado.app.utils.escapeRegex
 import io.legado.app.utils.replace
 import io.legado.app.utils.stackTraceStr
@@ -95,7 +94,6 @@ class ContentProcessor private constructor(
         content: String,
         includeTitle: Boolean = true,
         useReplace: Boolean = true,
-        chineseConvert: Boolean = true,
         reSegment: Boolean = true
     ): BookContent {
         var mContent = content
@@ -117,7 +115,6 @@ class ContentProcessor private constructor(
                     title = Pattern.quote(
                         chapter.getDisplayTitle(
                             titleReplaceRules,
-                            chineseConvert = false,
                             replaceBook = replaceBook
                         )
                     )
@@ -134,17 +131,6 @@ class ContentProcessor private constructor(
             if (reSegment && book.getReSegment()) {
                 //重新分段
                 mContent = ContentHelp.reSegment(mContent, chapter.title)
-            }
-            if (chineseConvert) {
-                //简繁转换
-                try {
-                    when (AppConfig.chineseConverterType) {
-                        1 -> mContent = ChineseUtils.t2s(mContent)
-                        2 -> mContent = ChineseUtils.s2t(mContent)
-                    }
-                } catch (_: Exception) {
-                    appCtx.toastOnUi("简繁转换出错")
-                }
             }
             val useHtmlMap = mutableMapOf<String, String>()
             if (AppConfig.adaptSpecialStyle) { //html处理

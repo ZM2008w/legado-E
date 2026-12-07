@@ -17,8 +17,6 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.databinding.DialogRecyclerViewBinding
 import io.legado.app.databinding.Item1lineTextAndCloseBinding
-import io.legado.app.help.config.AppConfig
-import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.replace.edit.ReplaceEditActivity
@@ -33,7 +31,6 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
     private val binding by viewBinding(DialogRecyclerViewBinding::bind)
     private val viewModel by activityViewModels<ReadBookViewModel>()
     private val adapter by lazy { ReplaceAdapter(requireContext()) }
-    private val chineseConvert by lazy { ReplaceRule(0, "繁简转换") }
 
     private var isEdit = false
 
@@ -57,11 +54,7 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
             recyclerView.adapter = adapter
         }
         val effectiveReplaceRules = ReadBook.curTextChapter?.effectiveReplaceRules ?: emptyList()
-        if (AppConfig.chineseConverterType > 0) {
-            adapter.setItems(effectiveReplaceRules + chineseConvert)
-        } else {
-            adapter.setItems(effectiveReplaceRules)
-        }
+        adapter.setItems(effectiveReplaceRules)
     }
 
     override fun onDismiss(dialog: DialogInterface) {
@@ -71,16 +64,6 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
         }
     }
     
-    private fun showChineseConvertAlert() {
-        alert(titleResource = R.string.chinese_converter) {
-            items(resources.getStringArray(R.array.chinese_mode).toList()) { _, i ->
-                if (AppConfig.chineseConverterType != i) {
-                    AppConfig.chineseConverterType = i
-                    isEdit = true
-                }
-            }
-        }
-    }
 
     private inner class ReplaceAdapter(context: Context) :
         RecyclerAdapter<ReplaceRule, Item1lineTextAndCloseBinding>(context) {
@@ -92,10 +75,6 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
         override fun registerListener(holder: ItemViewHolder, binding: Item1lineTextAndCloseBinding) {
             binding.root.setOnClickListener {
                 getItem(holder.layoutPosition)?.let { item ->
-                    if (item == chineseConvert) {
-                        showChineseConvertAlert()
-                        return@let
-                    }
                     editActivity.launch(ReplaceEditActivity.startIntent(requireContext(), item.id))
                 }
             }
@@ -103,10 +82,6 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
                 getItem(holder.layoutPosition)?.let { item ->
                     isEdit = true
                     removeItem(holder.layoutPosition)
-                    if (item == chineseConvert) {
-                        AppConfig.chineseConverterType = 0
-                        return@let
-                    }
                     item.isEnabled = false
                     appDb.replaceRuleDao.insert(item)
                 }
