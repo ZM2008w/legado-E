@@ -1,0 +1,515 @@
+阅读（legado-E）个人自用版 改动全记录
+按时间顺序整理，从最开始改这个 App 写起
+整理时间：2026-12-07（含当日第二轮清理，合并为完整版）
+
+仓库：https://github.com/ZM2008w/legado-E
+（fork 自 Luoyacheng/legado-E，默认分支 main）
+当前包名：io.legado.app.release
+当前版本号：9.9.9
+出包方式：GitHub Actions 手动跑 build-debug.yml（./gradlew assembleAppDebug）
+
+============================================================
+零、一句话概括这条线
+============================================================
+11 月 17 日从「朗读面板加引擎选择 + 返回不暂停」这两条需求起步，当时云主机编不出包，
+只能在人家做好的 APK 上改 smali；中间为了修「冷启动朗读没字」「一进书就从头读」
+折腾了十几个包；12 月 5 日转到源码仓库 + GitHub Actions 出包，才真正能稳定打包；
+之后做界面打磨、去广告源、体积精简、改包名。
+
+============================================================
+一、起点：2026-11-17，两条需求，包是别人打的
+============================================================
+
+背景：用户手上装的 `legado_beta_3.26.03071721_release.apk`（别人打的 release 包，
+包名 io.legado.app.release，版本 3.26.030717），源码包 legado-E-3.26.030717.zip
+版本对得上。
+
+第一批需求只有两条：
+  1. 朗读面板上要能看到并选择朗读引擎（TTS）
+  2. 朗读中按返回，不要暂停
+
+源码侧改了三个文件：
+  app/src/main/res/layout/dialog_read_aloud.xml
+      顶部新增 ll_tts_engine 行：喇叭图标 + 引擎名（18sp）+ 下拉箭头，
+      点击打开 SpeakEngineDialog；整体字号图标放大
+  app/src/main/java/io/legado/app/ui/book/read/config/ReadAloudDialog.kt
+      新增 upTtsEngineName()，选完引擎回填名字，颜色随主题适配；原有 id 不动
+  app/src/main/java/io/legado/app/ui/book/read/ReadBookActivity.kt
+      删掉「朗读中按返回就 pause」的分支，改成退到后台继续朗读
+
+卡点：云主机装了 JDK17、SDK36、Gradle 8.14.4，绕过 git rev-list 取版本号、
+把堆内存降到 3G 后能编，但每次都死在 dex 合并阶段，沙箱被重置。
+结论：源码编不出来，只能退回「在 APK 里改 smali / 资源」这条路。
+
+这就是「以前没有打包能力、包是别人给的」那个阶段。
+
+============================================================
+二、2026-11-26：书架朗读按钮 + 可拖动悬浮控制条
+============================================================
+
+需求：书架每本书右侧加一个朗读按钮，点了直接后台朗读、不进阅读页；
+朗读时底部出现能拖动的控制条（粉色胶囊样式）。
+
+补丁 v3 共 8 个文件：
+  activity_main.xml        朗读条改成 FrameLayout 悬浮容器
+  DraggableBarLayout.kt    新增，可拖动容器
+  bg_read_aloud_bar.xml    胶囊背景
+  ic_close_white.xml       停止键图标
+  MainActivity.kt          悬浮条显隐与点击绑定
+  BooksAdapterList.kt      书架条目绑定播放键
+  item_bookshelf_list.xml  每本书右侧加 iv_read_aloud
+  BookshelfReadAloud.kt    新增，书架直接启动朗读的入口
+
+这一版胶囊是四键：上一段 / 播放暂停 / 下一段 / ✕停止，没在播时不显示。
+
+顺带查了一个问题：暗色模式下「选择颜色」弹窗字看不清，来自第三方库
+com.jaredrummler:colorpicker 1.1.0，源码里没有那个布局，没有改。
+另外修了 UmdUtils.java 的 try-with-resources 编译错。
+
+============================================================
+三、2026-11-28：书架点朗读就崩、朗读条三键改五键
+============================================================
+
+1. 崩溃修复（补丁 v8）
+   现象：书架/书签直接点朗读按钮弹 `List is empty` 崩溃；
+        先进阅读页开启朗读再退出，再点就正常。
+   原因：TextPage.upRenderHeight() 在列表直启朗读时 lines 还没生成，
+        原代码直接 lines.last()，空列表抛异常。
+   改法：函数开头加 if (lines.isEmpty()) { return }，其余不动。
+   文件：app/src/main/java/io/legado/app/ui/book/read/page/entities/TextPage.kt
+
+2. 朗读条三键改五键（补丁 v6）
+   顺序：上一章 / 上一段 / 播放暂停 / 下一段 / 下一章
+   文件：
+     activity_main.xml   新增 iv_ra_prev_chapter、iv_ra_next_chapter，
+                         用 ic_fast_rewind / ic_fast_forward
+     ReadAloud.kt        新增 prevChapter()、nextChapter()，
+                         向服务发 IntentAction.prev / next
+     MainActivity.kt     initReadAloudBar() 绑定两键点击
+
+============================================================
+四、2026-11-29：最难的一段——「冷启动朗读没字」和「一进书就从头读」
+============================================================
+
+这段是在 APK 上改 smali，来回十几个包，过程值得记下来。
+
+4.1 现象
+  - 冷启动后不打开书，直接在书架/书签点朗读：后台出声，但进书正文一片空白
+  - 先进过书再朗读：正常
+  - 朗读中去点书签、再进书：声音不停，但从章首重读
+
+4.2 根因（源码坐实）
+  - 后台朗读时没有阅读视图，ChapterProvider.viewWidth/Height 是 0，
+    章节按 0 尺寸排版；TextChapter.createLayout 不允许二次排版，
+    进书复用这个残章就是空白
+  - 朗读游标（textChapter 快照、contentList、readAloudNumber、nowSpeak）
+    只存在服务内存里；进书时 curPageChanged 会按阅读页位置重算并覆盖
+
+4.3 试过的方案与结果
+  p4  TextPage 空列表加固（对应上面第三节的 v8），保留
+  p5  ReadBook.upData 里朗读进行中清空 cur/next/prevTextChapter 强制重建
+      → 白屏好了，但变成「每次进书刷新、从头读」，这是新问题的来源
+  p6  curPageChanged(pageChanged=false) 且播放中时跳过 play 重算
+      → 未解决重读
+  p7  服务 onStartCommand 的 play 分支里保留游标调 resumeReadAloud
+      → 冷启动直接闪退
+  p8  回滚服务 smali 到 p6 基线，保留 p5/p6，验证能开机
+  p9  保守版续读 → 仍然冷启动闪退，撤回
+  v2  尺寸兜底：排版前若宽高<=0，用屏幕宽高 upViewSize 初排
+      → 真机反馈还是重读
+  v3  方案二：尺寸为 0 时朗读按钮禁用 + alpha 0.3 置灰
+      → 闪退，报 NoSuchMethodError: setAlpha(F)F
+         （smali 里把返回类型写成 F，正确是 (F)V）
+  v4  去掉 alpha，只 setEnabled(false)
+      → 不崩了，但 ImageView 不会自己变灰，看不出禁用
+  v5  setEnabled + setAlpha(0f)，签名写对 (F)V
+      尺寸没就绪时按钮完全透明不可见，就绪后恢复
+      → 真机验收通过，用户回「完美」
+
+  最终采用方案二：入口拦截 + 按钮透明禁用，
+  即 BookshelfReadAloud.start 开头判断宽高任一<=0 直接 return，
+  style1/style2 两个适配器控制 setEnabled/setAlpha。
+
+4.4 留下的问题（当时未解）
+  - 服务停止后再朗读会从头读
+  - 读到最后一页会从头循环
+  - 书签图标状态刷新
+
+============================================================
+五、2026-12-05：转到源码仓库，CI 出包
+============================================================
+
+原因：手机上改 smali 一次只能改一点，验证成本太高；而且每次都要重新签名。
+
+做法：
+  1. 把之前所有改动的目标状态一次性整理成 10 个文件的补丁，
+     打 zip 放外链，用一个工作流 curl 下来 cp 进仓库再 commit push
+  2. 仓库 ZM2008w/legado-E，默认分支 main（不是 master）
+  3. 出包用单独的 build-debug.yml：./gradlew assembleAppDebug
+     + upload-artifact，产物路径 app/build/outputs/apk/**/*.apk
+
+第一次的坑：artifact 路径写成 apk/debug/*.apk 找不到文件，
+实际 flavor 是 app，落在 apk/app/debug/。编译其实是成功的，白跑一次。
+
+第二个坑（后面反复踩）：GitHub 给 Actions 的令牌没有 workflows 权限，
+凡是补丁里带 .github/workflows 改动的，push 会被拒
+（refusing to allow a GitHub App to create or update workflow）。
+所以工作流文件只能手动在 upload 页替换。
+
+============================================================
+六、2026-12-06：界面打磨（用 apply 系列补丁逐个上）
+============================================================
+
+6.1 朗读条药丸背景（apply2、apply3）
+    先试了九宫格 bg_read_aloud_pill.9.png → 失败：
+    9-patch 的 padding 把 52dp 容器内容区挤成负值，
+    五个图标被裁得只剩中间暂停键，形状还被拉成尖椭圆。
+    改用纯 XML：drawable/bg_read_aloud_grad.xml，
+    shape + gradient（angle 270），圆角 30dp；
+    颜色 read_aloud_bar_top #24000000 → read_aloud_bar_bottom #14000000
+    （夜间 #2EFFFFFF → #1FFFFFFF），定义在 values/colors.xml 与 values-night。
+
+6.2 返回键不暂停 + 朗读条间距按截图量（apply4）
+    ReadBookActivity 返回拦截里 ReadAloud.pause 改成 finish()（等于「后台」）
+    边距按截图量：左右 6dp、上 4dp、下 2dp（原来写的是 16dp）
+
+6.3 改名、菜单、图标、去帮助（apply6）
+    strings.xml: app_name / app_name_a 改「阅读」，新增 read_aloud_menu（值「菜单」）
+    debug 专用 strings（app/src/debug/res 下的 legado·D、阅读·D）也改成「阅读」
+      —— 这层覆盖很关键，只改主 strings 不生效
+    AndroidManifest: android:icon 改 @mipmap/launcher3，
+      删除 Launcher1~7 七个切换图标入口
+    pref_config_theme.xml: 删「切换图标」IconListPreference
+    MainActivity: 去掉首次启动的帮助弹窗
+    FragmentExtensions.showHelp / ActivityExtensions.showHelp 都改空实现（两套）
+    ReadMenu: 删掉菜单动画结束处的 showHelp 调用（这才是「一开书就弹帮助」的真凶）
+
+6.4 朗读面板五图标 + 引擎行（apply9、apply10）
+    dialog_read_aloud.xml：
+      删 iv_stop 停止键（连同它的 setColorFilter 与点击块）
+      tv_pre / tv_next 由 TextView 改 AppCompatImageView（30dp×34dp，
+      ic_fast_rewind / ic_fast_forward）
+      ReadAloudDialog.kt 里 tvPre.setTextColor() 相应改成 setColorFilter()
+      引擎行 ll_tts_engine 接通 SpeakEngineDialog，文字用 speakEngineSummary() 回显
+
+6.5 按钮放大与面板贴边（apply12）
+    朗读条高度 52→60dp，圆角 26→30dp
+    五个按钮 48→56dp（上一章/下一章/播放），中间两个 48dp
+    面板左右内边距 16→10dp，顶部 14→4dp
+
+============================================================
+七、2026-12-06 晚 ~ 12-07：结构级改造
+============================================================
+
+7.1 去掉桌面长按菜单三项
+    文件：api/ShortCuts.kt
+    buildShortCuts() 改成 ShortcutManagerCompat.removeAllDynamicShortcuts(context)
+    原来注册的「最后阅读 / 朗读 / 书架」三个动态快捷方式会随之清掉
+
+7.2 体积精简（对标 AB 下载管理器）
+    app/build.gradle：
+      def version = "9.9.9"（原来 "3." + releaseTime()）
+      resourceConfigurations += ['zh']（只留中文）
+      debug 变体：applicationIdSuffix '.release'、debuggable false、
+                  minifyEnabled true、shrinkResources = true
+      ndk.abiFilters 'arm64-v8a'（lib 只留一份，约 9.7MB → 2.5MB）
+      删除 firebase-bom / analytics / perf 三行依赖（源码零引用）
+    packaging 排除：META-INF/*、DebugProbesKt.bin、dtd/**、tables/**、
+                    tc/**、org/**、kotlin/**、google/**、firebase/**
+    app/proguard-rules.pro 追加：
+      -renamesourcefileattribute SourceFile
+      -assumenosideeffects class android.util.Log { v/d/i }
+    资源删除：git rm app/src/main/assets/web（1.7MB，Web 服务入口已删，访问不到）
+      保留 assets/bg（4.6MB，代码零引用但暂未删）、textmate（编辑器高亮）
+
+7.3 关掉会弹窗、会偷偷跑后台的东西
+    MainActivity：删「更新日志」弹窗分支（原来读 assets/updateLog.md）
+                  notifyAppCrash 直接 return，不弹崩溃提示
+                  onDestroy 去掉 Backup.autoBack
+    ReadBookActivity：onPause 去掉 syncProgress/uploadProgress，两处 autoBack 删掉
+    代价：阅读进度不再自动同步 WebDAV
+
+7.4 书源校验：只删广告/视频源
+    文件：service/CheckSourceService.kt
+    新增 adOrVideoReason(content, source)，命中即判失败并记入 adSources：
+      视频类型书源（bookSourceType == 4）
+      正文含 <video、.m3u8、.mp4、<iframe、window.open(、location.href
+      正文含 广告、推广、下载app、公众号、加qq、扫码、点击下载
+      正文 http(s) 外链 ≥ 4 个
+    整批跑完后统一 appDb.bookSourceDao.delete(url)，
+    提示「已删除 X 个含广告/视频的书源」
+    普通校验失败只打分组标签（搜索失效/发现失效/正文失效…），不删除
+      —— 中途做过「失败即删」，因为断网会成片清空，已改回
+
+7.5 网络：IPv4 优先
+    文件：help/http/HttpHelper.kt
+    OkHttp 的 DNS 改为：解析结果里只要有 IPv4 就排到最前，IPv6 留作后备
+    原因：部分网络只下发 IPv6 地址不给路由，直连 IPv6 报
+    Failed to connect to xxx/[2402:4e00:...]:443，但浏览器能打开
+
+7.6 简繁转换字典搬进 assets
+    原因：第三方库 quick-chinese-transfer 把 tc/*.txt 硬编码在 classpath，
+    安卓上只能读 APK 根目录，于是包顶层多出一个 tc 文件夹
+    做法：三个字典（s2t 1.03MB、t2s 133KB、t2tw 9.7KB）放进 assets/tc，
+    ChineseUtils.kt 自己实现转换：读 assets、按「原字=转换字」建表、最长匹配
+    对外方法签名不变（s2t / t2s / preLoad / unLoad / fixT2sDict），调用点零改动
+    取舍：这是重写实现，常见字一致，个别长词条可能与原库有细微差别
+
+7.7 包名改为 io.legado.app.release
+    只改 debug 变体的 applicationIdSuffix（原 '.debug' → '.release'）
+    清单里的 FileProvider / readerProvider 用的是 ${applicationId}，自动跟随
+    后果：新包在系统眼里是另一个应用，旧数据不迁移，
+          数据目录变成 Android/data/io.legado.app.release
+
+============================================================
+八、2026-12-07 第二轮：删繁中选项、清 Web 服务、去简繁转换
+============================================================
+
+这一轮是从两个现象查起的：
+  1. 语言切到 Traditional_Chinese，整个界面变成英文
+  2. 「其它设置」里还留着「Web 端口　当前端口 1122」
+
+8.1 繁中变英文的真正原因
+  界面繁中不是靠 ChineseUtils，靠的是 values-zh-rTW 那份资源（1200 条繁体字符串，
+  84KB）。AppContextWrapper.getSetLocale() 里 "tw" -> Locale.TRADITIONAL_CHINESE，
+  把应用 locale 设成 zh-TW，再去读那份资源。
+  但 7.2 体积精简时写了 resourceConfigurations += ['zh']，这个只保留 values-zh 一份，
+  values-zh-rTW 和 values-zh-rHK 都不进包。locale 设成 zh-TW 找不到资源，
+  直接掉到默认的英文。
+  ChineseUtils 是另一套东西，只作用于书籍正文（ContentProcessor 第 142、143 行），
+  改的是章节文字，不碰界面字符串。两件事被混在一起了。
+
+8.2 决定
+  繁中本来用不上，不修资源，直接把选项删掉。
+  Web 服务只剩半个壳，把代码删干净。
+  正文简繁转换也用不上，连引擎带字典一起删。
+
+8.3 apply25：删繁中选项 + 清 Web 服务（改 20 个文件，删 8 个）
+
+  语言选项：
+    res/values/arrays.xml            删 <item>Traditional_Chinese</item>
+    res/values/array_values.xml      删 <item>tw</item>
+    res/values-zh、zh-rTW、zh-rHK、vi、es-rES、pt-rBR
+      六个 arrays.xml 同步删第三项
+      —— 只删 values 不删语言目录会索引错位，选「英文」实际存的是 tw
+    AppContextWrapper.kt             删 "tw" -> Locale.TRADITIONAL_CHINESE 分支
+    结果：语言只剩 跟随系统 / 简体中文 / 英文；
+          以前存过 tw 的旧设置走 else，自动回到跟随系统
+
+  Web 服务（删除 8 个文件）：
+    service/WebService.kt
+    service/WebTileService.kt
+    web/HttpServer.kt
+    web/WebSocketServer.kt
+    web/utils/AssetsWeb.kt
+    web/socket/BookSearchWebSocket.kt
+    web/socket/BookSourceDebugWebSocket.kt
+    web/socket/RssSourceDebugWebSocket.kt
+
+  Web 服务（改 12 个文件）：
+    AndroidManifest.xml        删 WebService / WebTileService 两个 service 声明
+    pref_config_other.xml      删 webPort、webServiceWakeLock 两个设置项
+    AppConfig.kt               删 webPort 属性
+    PreferKey.kt               删 webPort / webService / webServiceWakeLock
+    NotificationId.kt          删 WebService = 105
+    AppConst.kt                删 channelIdWeb
+    EventBus.kt                删 WEB_SERVICE
+    App.kt                     删 web 通知渠道的创建与注册
+    MyFragment.kt              删开关状态回写、长按菜单、粘性事件监听、开关变更分支
+    OtherConfigFragment.kt     删端口初始摘要、点击弹窗、变更重启服务、摘要刷新
+    BackupConfig.kt            删 webServiceWakeLock 备份键
+  校验：全局 grep WebService / webPort / channelIdWeb / WEB_SERVICE 都是 0 处
+
+8.4 apply26：删简繁转换整条链（改 38 个文件，删 5 个）
+
+  界面入口：
+    dialog_read_book_style.xml   删 ChineseConverter 控件和它后面一个 Space
+    ChineseConverter.kt          整个类删除（就是「简/繁」小字，点开三个选项）
+    ReadStyleDialog.kt           删控件回调（unLoad + 刷新）
+    EffectiveReplacesDialog.kt   删「繁简转换」伪规则、弹窗、两处判断
+
+  转换逻辑：
+    ContentProcessor.kt          删正文转换块
+    BookChapter.kt               删章节标题转换块
+    SearchContentViewModel.kt    删全文搜索标题转换
+    App.kt                       删启动时按设置预加载字典
+    AppConfig.kt / PreferKey.kt  删 chineseConverterType
+    ContentProcessor.getContent、BookChapter.getDisplayTitle
+      删 chineseConvert 参数，ExportBookService 三处调用一并删
+
+  资源与依赖：
+    res/values*/arrays.xml       删 chinese_mode 数组
+    res/values*/strings.xml      删 chinese_converter 字符串
+    ChineseUtils.kt              整个类删除
+    assets/tc/s2t.txt（1.03MB）、t2s.txt（133KB）、t2tw.txt（9.7KB）  删除
+    app/build.gradle             删 quick-chinese-transfer 依赖
+
+  保留：
+    JsExtensions.t2s / s2t、RegexJsExtensions.t2s / s2t 保留方法名，
+    方法体改成 return text。书源 JS 里可能写了 java.t2s(...)，
+    直接删方法会抛异常让书源失效，留个空壳最稳。
+
+  收益：1.2MB 字典不再进包。
+
+8.5 apply27：朗读面板底部四个标签放大（1 个文件）
+
+    dialog_read_aloud.xml：
+      目录 / 菜单 / 后台 / 设置    textSize 12sp -> 18sp（四处）
+      四个按钮块                  paddingBottom 7dp -> 2dp
+      面板根布局                  paddingBottom 14dp -> 8dp
+
+    文字下面原来留 21dp（7+14），改完只剩 10dp（2+8），
+    字变大，整体反而矮了一点。
+    这一版是直接在网页上传覆盖的，提交 f464d3f "Upload files"，
+    没有走 apply27 工作流。
+
+8.6 顺带确认
+  apply25、apply26 都跑成功了：仓库里 WebService.kt、ChineseUtils.kt、
+  assets/tc 都已经不存在，两个工作流 yml 已从仓库删掉。
+  仓库最后提交 f464d3f。
+
+8.7 关于上游更新（以后要动 main 之前先看这段）
+  fork 仓库里的改动是一条条提交，上游更新后合并进来，不会自动覆盖。
+  三种结果：
+    - 上游改的文件你没动：干净合并，你的改动保留
+    - 两边改到同一处：冲突，要手动解，但不会悄悄丢
+    - 网页 Sync fork 冲突时点「丢弃提交」：这才是真丢，别点
+  高风险文件（上游一发版大概率动到）：
+    dialog_read_aloud.xml、ReadAloudDialog.kt、activity_main.xml、
+    ReadBookActivity.kt、MainActivity.kt、strings.xml、
+    app/build.gradle、proguard-rules.pro、AndroidManifest.xml
+  还有一类：咱们做过删文件（assets/web、Launcher1~7、firebase 依赖），
+  上游如果改动了被删的文件，Git 会报 modify/delete 冲突，要明确选保持删除。
+
+============================================================
+九、当前状态一览（2026-12-07 收尾）
+============================================================
+
+仓库最后一次提交：f464d3f "Upload files"
+版本 9.9.9，包名 io.legado.app.release，debuggable false
+R8 混淆 + 资源裁剪 + 仅中文 + 只打 arm64-v8a + 无 Firebase
+
+语言：只有 跟随系统 / 简体中文 / 英文 三项
+朗读条：60dp 高、圆角 30dp、渐变底、五键（56/48/56/48/56dp）
+朗读面板：左右 10dp、上 4dp、下 8dp；引擎行 18sp；
+          底部「目录/菜单/后台/设置」18sp，按钮块底边距 2dp
+桌面：名称「阅读」，图标 launcher3，长按无「最后阅读/朗读/书架」
+Web 服务：代码、清单声明、设置项、通知渠道全部删除
+简繁转换：界面入口、转换逻辑、ChineseUtils、1.2MB 字典、依赖全删；
+          JS 的 t2s/s2t 保留空壳（原样返回）
+帮助弹窗、更新日志弹窗、崩溃提示、自动备份、进度上传：全部关闭
+书源校验：广告/视频源自动删，普通失败只打标签
+
+============================================================
+十、改动文件清单
+============================================================
+
+构建
+  app/build.gradle（版本 9.9.9、只留 zh、debug 精简、去 firebase、去简繁库）
+  app/proguard-rules.pro
+
+清单与字符串
+  app/src/main/AndroidManifest.xml
+  app/src/main/res/values/strings.xml
+  app/src/main/res/values/arrays.xml
+  app/src/main/res/values/array_values.xml
+  app/src/main/res/values-zh/arrays.xml、strings.xml
+  app/src/main/res/values-zh-rTW/arrays.xml
+  app/src/main/res/values-zh-rHK/arrays.xml
+  app/src/debug/res/values/strings.xml
+  app/src/debug/res/values-zh/strings.xml
+
+布局与资源
+  app/src/main/res/layout/activity_main.xml
+  app/src/main/res/layout/dialog_read_aloud.xml
+  app/src/main/res/layout/dialog_read_book_style.xml
+  app/src/main/res/layout/item_bookshelf_list.xml
+  app/src/main/res/drawable/bg_read_aloud_grad.xml
+  app/src/main/res/values/colors.xml
+  app/src/main/res/values-night/colors.xml
+  app/src/main/res/xml/pref_main.xml
+  app/src/main/res/xml/pref_config_theme.xml
+  app/src/main/res/xml/pref_config_other.xml
+
+代码
+  api/ShortCuts.kt
+  App.kt
+  base/AppContextWrapper.kt
+  constant/AppConst.kt、EventBus.kt、NotificationId.kt、PreferKey.kt
+  help/config/AppConfig.kt
+  help/storage/BackupConfig.kt
+  help/book/ContentProcessor.kt
+  help/JsExtensions.kt、help/RegexJsExtensions.kt
+  help/http/HttpHelper.kt
+  data/entities/BookChapter.kt
+  service/CheckSourceService.kt
+  model/ReadAloud.kt
+  ui/book/read/config/ReadAloudDialog.kt
+  ui/book/read/config/ReadStyleDialog.kt
+  ui/book/read/ReadBookActivity.kt
+  ui/book/read/ReadMenu.kt
+  ui/book/read/EffectiveReplacesDialog.kt
+  ui/book/read/page/entities/TextPage.kt
+  ui/book/searchContent/SearchContentViewModel.kt
+  ui/config/OtherConfigFragment.kt
+  ui/main/MainActivity.kt
+  ui/main/my/MyFragment.kt
+  ui/main/bookshelf/BookshelfReadAloud.kt
+  ui/main/bookshelf/style1/books/BooksAdapterList.kt
+  ui/main/bookshelf/style2/books/BooksAdapterList.kt
+  utils/FragmentExtensions.kt
+  utils/ActivityExtensions.kt
+
+已删除的源码与资源
+  app/src/main/java/io/legado/app/service/WebService.kt
+  app/src/main/java/io/legado/app/service/WebTileService.kt
+  app/src/main/java/io/legado/app/web/HttpServer.kt
+  app/src/main/java/io/legado/app/web/WebSocketServer.kt
+  app/src/main/java/io/legado/app/web/utils/AssetsWeb.kt
+  app/src/main/java/io/legado/app/web/socket/（三个 WebSocket）
+  app/src/main/java/io/legado/app/utils/ChineseUtils.kt
+  app/src/main/java/io/legado/app/ui/book/read/config/ChineseConverter.kt
+  app/src/main/assets/tc/s2t.txt、t2s.txt、t2tw.txt
+  app/src/main/assets/web/
+
+工作流
+  .github/workflows/build-debug.yml（产物 legado-debug-apk）
+
+============================================================
+十一、踩过的坑（以后别再犯）
+============================================================
+
+1. 九宫格（.9.png）做朗读条背景：padding 会压缩内容区，
+   五个图标被裁，形状被拉伸。纯色/渐变一律用 XML shape。
+2. smali 里 View.setAlpha 描述符必须是 (F)V，写成 (F)F 会 NoSuchMethodError 闪退。
+3. debug 包的桌面名称由 app/src/debug/res 覆盖，只改主 strings 无效。
+4. 「一开书弹帮助」的触发点是 ReadMenu 里那句 showHelp()，
+   不在设置里，也不在 FirstOpen 逻辑里。
+5. 服务侧改朗读游标（onStartCommand play 分支）两次导致冷启动闪退，别再动那里。
+6. upload-artifact 路径要写 app/build/outputs/apk/**/*.apk。
+7. GITHUB_TOKEN 无 workflows 权限，补丁不能改 .github 下的文件。
+8. 删仓库文件必须用 git rm 的独立工作流，cp 只能覆盖不能删。
+9. 校验全链路任何一环失败都算失败；并发太高会被站点限流成假失败。
+10. isDomainReachable 的 2 秒超时 = withTimeout(2000) + connect 1600ms，
+    只做 TCP 握手；端口用 url.port ?: 80，https 站点没写端口会去连 80。
+    该项默认关闭，不要随手打开。
+11. resourceConfigurations += ['zh'] 会把 values-zh-rTW 一起裁掉。
+    界面繁中靠的就是那份资源，不是 ChineseUtils。
+12. 删 ListPreference 的选项，必须连 entryValues 和各语言 arrays 一起删，
+    只删一个会造成索引错位，选「英文」存进去的是别的值。
+13. 删功能要连入口、设置项、通知渠道、清单声明、备份键一起清。
+    Web 服务只删开关和 assets/web，会留下端口设置、服务和磁贴半个空壳。
+14. 上游合并不会覆盖你的提交，是合并；网页 Sync fork 冲突时出现的
+    「丢弃提交」才会真丢，那个按钮绝对不能点。
+
+============================================================
+十二、还可以做 / 已搁置
+============================================================
+
+1. 上传 mapping.txt 让 R8 混淆后的崩溃堆栈可读（APK 不变大）
+2. 校验「连续两轮失败才判失效」，减少抖动误判
+3. isDomainReachable 按协议取端口（https 443）、超时放宽到 5 秒
+4. assets/bg 4.6MB 是否删除（代码零引用，暂留）
+5. 阅读进度同步如需恢复，把 ReadBookActivity.onPause 的逻辑加回
+6. 服务停止后重读、读尾重头循环、书签图标刷新（11-29 遗留，未解）
+7. 仓库根目录堆了一批补丁 zip 和旧文档，可以考虑清掉
