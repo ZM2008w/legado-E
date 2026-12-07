@@ -10,7 +10,7 @@
     android:paddingLeft="10dp"
     android:paddingTop="4dp"
     android:paddingRight="10dp"
-    android:paddingBottom="14dp">
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:id="@+id/ll_tts_engine"
@@ -279,7 +279,7 @@
             android:contentDescription="@string/chapter_list"
             android:focusable="true"
             android:orientation="vertical"
-            android:paddingBottom="7dp">
+            android:paddingBottom="2dp">
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/iv_catalog"
@@ -303,7 +303,7 @@
                 android:singleLine="true"
                 android:text="@string/chapter_list"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
         <View
@@ -320,7 +320,7 @@
             android:contentDescription="@string/main_menu"
             android:focusable="true"
             android:orientation="vertical"
-            android:paddingBottom="7dp"
+            android:paddingBottom="2dp"
             tools:ignore="TextSizeCheck">
 
             <androidx.appcompat.widget.AppCompatImageView
@@ -345,7 +345,7 @@
                 android:singleLine="true"
                 android:text="@string/read_aloud_menu"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
         <View
@@ -362,7 +362,7 @@
             android:contentDescription="@string/to_backstage"
             android:focusable="true"
             android:orientation="vertical"
-            android:paddingBottom="7dp">
+            android:paddingBottom="2dp">
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/iv_to_backstage"
@@ -386,7 +386,7 @@
                 android:singleLine="true"
                 android:text="@string/to_backstage"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
         <View
@@ -403,7 +403,7 @@
             android:contentDescription="@string/setting"
             android:focusable="true"
             android:orientation="vertical"
-            android:paddingBottom="7dp">
+            android:paddingBottom="2dp">
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/iv_setting"
@@ -427,7 +427,7 @@
                 android:singleLine="true"
                 android:text="@string/setting"
                 android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
     </LinearLayout>
