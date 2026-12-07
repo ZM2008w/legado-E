@@ -1,0 +1,20 @@
+name: apply25
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -L --fail -o /tmp/p.zip "https://aka.doubaocdn.com/s/fpHuZ4V9kQ"
+          unzip -o -q /tmp/p.zip -d /tmp/pc
+          cp -r /tmp/pc/app/. ./app/
+          git rm -q app/src/main/java/io/legado/app/service/WebService.kt app/src/main/java/io/legado/app/service/WebTileService.kt app/src/main/java/io/legado/app/web/HttpServer.kt app/src/main/java/io/legado/app/web/WebSocketServer.kt app/src/main/java/io/legado/app/web/utils/AssetsWeb.kt app/src/main/java/io/legado/app/web/socket/BookSearchWebSocket.kt app/src/main/java/io/legado/app/web/socket/BookSourceDebugWebSocket.kt app/src/main/java/io/legado/app/web/socket/RssSourceDebugWebSocket.kt
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add -A
+          git commit -m "refactor: remove Traditional Chinese option + delete Web service entirely"
+          git push
+          git show --stat --oneline HEAD
