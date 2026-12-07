@@ -98,11 +98,12 @@ val okHttpClient: OkHttpClient by lazy {
             }
             networkResponse
         }
-    if (AppConfig.addressCache.isNotEmpty()) {
-        builder.dns { hostname ->
-            val cachedAddress = AppConfig.addressCache[hostname]
-            cachedAddress ?: Dns.SYSTEM.lookup(hostname)
-        }
+    // 优先 IPv4：部分网络的 IPv6 只下发地址不给路由，直连 IPv6 会超时
+    builder.dns { hostname ->
+        val addresses = AppConfig.addressCache[hostname] ?: Dns.SYSTEM.lookup(hostname)
+        val v4 = addresses.filterIsInstance<java.net.Inet4Address>()
+        if (v4.isEmpty()) addresses
+        else v4 + addresses.filterIsInstance<java.net.Inet6Address>()
     }
     if (AppConfig.isCronet) {
         if (Cronet.loader?.install() == true) {
