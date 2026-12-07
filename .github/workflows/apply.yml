@@ -1,0 +1,29 @@
+name: 应用补丁
+
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          ls -la
+          for Z in *.zip; do
+            if [ -f "$Z" ]; then
+              echo "解压 $Z"
+              unzip -o -q "$Z" -d . -x ".github/*"
+            fi
+          done
+          rm -f *.zip
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add -A
+          if git diff --cached --quiet; then
+            echo "没有改动，跳过提交"
+          else
+            git commit -m "应用补丁"
+            git push
+          fi
