@@ -331,7 +331,7 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                     "HTTP ${response.code}"
                 } else {
                     val head = response.peekBody(1).bytes()
-                    if (head.isEmpty()) "返回内容为空" else null
+                    if (head.isEmpty()) "返回内容为空" else ""
                 }
                 response.close()
                 error
@@ -339,7 +339,12 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                 it.localizedMessage ?: it.javaClass.simpleName
             }
         }
-        return result ?: "超时（25秒）"
+        // 注意：withTimeoutOrNull 超时和“通过”都返回 null，这里用空串代表通过，避免把成功误判为超时
+        return when {
+            result == null -> "超时（25秒）"
+            result.isEmpty() -> null
+            else -> result
+        }
     }
 
     private fun showTestResult(total: Int, failed: List<Pair<HttpTTS, String>>) {
