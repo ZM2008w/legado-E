@@ -327,11 +327,17 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                         it
                     }
                 }
-                val error = if (!response.isSuccessful) {
-                    "HTTP ${response.code}"
-                } else {
-                    val head = response.peekBody(1).bytes()
-                    if (head.isEmpty()) "返回内容为空" else ""
+                val contentType = response.header("Content-Type").orEmpty()
+                val head = response.peekBody(512).bytes()
+                val brief = String(head, Charsets.UTF_8).replace(Regex("\\s+"), " ").take(120)
+                val error = when {
+                    !response.isSuccessful -> "HTTP ${response.code} $brief"
+                    head.isEmpty() -> "返回内容为空"
+                    contentType.contains("json", true) ||
+                            contentType.startsWith("text", true) ||
+                            head[0] == '{'.code.toByte() ||
+                            head[0] == '<'.code.toByte() -> "返回的不是音频：$brief"
+                    else -> ""
                 }
                 response.close()
                 error
