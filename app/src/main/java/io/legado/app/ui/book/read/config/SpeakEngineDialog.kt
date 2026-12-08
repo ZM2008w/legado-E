@@ -27,6 +27,7 @@ import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
+import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.ui.association.ImportHttpTtsDialog
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
@@ -48,11 +49,20 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /**
@@ -69,6 +79,7 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
     private val sysTtsViews = arrayListOf<RadioButton>()
     private val callBack: CallBack? get() = parentFragment as? CallBack
     private var currentSelect = -1
+    private var testing = false
     private val importDocResult = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             showDialogFragment(ImportHttpTtsDialog(uri.toString()))
@@ -214,6 +225,8 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                     "application/json"
                 )
             }
+            R.id.menu_test_all -> testAllEngines()
+            R.id.menu_delete_all -> deleteAllEngines()
             R.id.menu_export -> {
                 if (currentSelect == -1) {
                     toastOnUi(R.string.is_system_tts_no_export)
@@ -241,6 +254,161 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                 FileUtils.delete(it.absolutePath)
             }
             toastOnUi(R.string.clear_cache_success)
+        }
+    }
+
+    /** 一键测试所有在线引擎，串行度受 Semaphore 控制，避免同时请求过多触发风控 */
+    private fun testAllEngines() {
+        if (testing) {
+            toastOnUi("正在测试中，请稍候…")
+            return
+        }
+        val engines = adapter.getItems().toList()
+        if (engines.isEmpty()) {
+            toastOnUi("没有在线引擎可测试")
+            return
+        }
+        testing = true
+        toastOnUi("开始测试 ${engines.size} 个引擎，请勿退出…")
+        execute {
+            try {
+                val semaphore = Semaphore(3)
+                val failed = java.util.Collections.synchronizedList(mutableListOf<Pair<HttpTTS, String>>())
+                coroutineScope {
+                    engines.map { engine ->
+                        async {
+                            semaphore.withPermit {
+                                val error = testOneEngine(engine)
+                                if (error != null) {
+                                    failed.add(engine to error)
+                                }
+                            }
+                        }
+                    }.awaitAll()
+                }
+                val failedList = failed.sortedBy { it.first.name }
+                withContext(Dispatchers.Main) {
+                    if (isAdded) {
+                        showTestResult(engines.size, failedList)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.put("测试朗读引擎失败\n${e.localizedMessage}", e)
+                withContext(Dispatchers.Main) {
+                    if (isAdded) {
+                        toastOnUi("测试出错：${e.localizedMessage}")
+                    }
+                }
+            } finally {
+                testing = false
+            }
+        }
+    }
+
+    /** 返回 null 表示通过，否则返回失败原因 */
+    private suspend fun testOneEngine(engine: HttpTTS): String? {
+        val result = withTimeoutOrNull(25_000L) {
+            runCatching {
+                val analyzeUrl = AnalyzeUrl(
+                    mUrl = engine.url,
+                    speakText = "测试",
+                    speakSpeed = 1,
+                    source = engine,
+                    readTimeout = 15_000L,
+                    callTimeout = 20_000L
+                )
+                val checkJs = engine.loginCheckJs
+                val response = analyzeUrl.getResponseAwait().let {
+                    if (!checkJs.isNullOrBlank()) {
+                        (analyzeUrl.evalJS(checkJs, it) as? okhttp3.Response) ?: it
+                    } else {
+                        it
+                    }
+                }
+                val error = if (!response.isSuccessful) {
+                    "HTTP ${response.code}"
+                } else {
+                    val head = response.peekBody(1).bytes()
+                    if (head.isEmpty()) "返回内容为空" else null
+                }
+                response.close()
+                error
+            }.getOrElse {
+                it.localizedMessage ?: it.javaClass.simpleName
+            }
+        }
+        return result ?: "超时（25秒）"
+    }
+
+    private fun showTestResult(total: Int, failed: List<Pair<HttpTTS, String>>) {
+        if (failed.isEmpty()) {
+            alert("测试完成") {
+                setMessage("共测试 $total 个引擎，全部通过。")
+                positiveButton("好") { }
+            }
+            return
+        }
+        val info = failed.joinToString("\n") { "· ${it.first.name}：${it.second}" }
+        alert("测试完成") {
+            setMessage("共 $total 个，通过 ${total - failed.size} 个，不通过 ${failed.size} 个：\n\n$info")
+            negativeButton("关闭") { }
+            neutralButton("导出不通过的") {
+                exportEngines(failed.map { it.first }, "httpTts_failed.json")
+            }
+            positiveButton("删除不通过的") {
+                confirmDeleteEngines(failed.map { it.first }, "不通过的 ${failed.size} 个引擎")
+            }
+        }
+    }
+
+    private fun exportEngines(engines: List<HttpTTS>, fileName: String) {
+        exportResult.launch {
+            mode = HandleFileContract.EXPORT
+            fileData = HandleFileContract.FileData(
+                fileName,
+                GSON.toJson(engines).toByteArray(),
+                "application/json"
+            )
+        }
+    }
+
+    private fun confirmDeleteEngines(engines: List<HttpTTS>, label: String) {
+        alert("确认删除") {
+            setMessage("将删除 $label，删除后不可恢复。")
+            negativeButton("取消") { }
+            positiveButton("删除") {
+                execute {
+                    engines.forEach { appDb.httpTTSDao.delete(it) }
+                }
+                toastOnUi("已删除 ${engines.size} 个引擎")
+            }
+        }
+    }
+
+    /** 删除全部在线引擎：两次确认 */
+    private fun deleteAllEngines() {
+        val engines = adapter.getItems().toList()
+        if (engines.isEmpty()) {
+            toastOnUi("当前没有在线引擎可删除")
+            return
+        }
+        alert("删除全部引擎") {
+            setMessage("将删除全部 ${engines.size} 个在线朗读引擎（系统默认不受影响），删除后不可恢复，需要重新导入。")
+            negativeButton("取消") { }
+            positiveButton("继续") {
+                alert("再次确认") {
+                    setMessage("确定要删除全部 ${engines.size} 个引擎吗？这是最后一次确认。")
+                    negativeButton("取消") { }
+                    positiveButton("确认删除") {
+                        execute {
+                            engines.forEach { appDb.httpTTSDao.delete(it) }
+                        }
+                        toastOnUi("已删除全部 ${engines.size} 个引擎")
+                    }
+                }
+            }
         }
     }
 

@@ -42,4 +42,14 @@
         android:title="@string/export"
         app:showAsAction="never" />
 
+    <item
+        android:id="@+id/menu_test_all"
+        android:title="一键测试所有引擎"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_delete_all"
+        android:title="删除所有引擎"
+        app:showAsAction="never" />
+
 </menu>
